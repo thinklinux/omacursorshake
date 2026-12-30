@@ -666,7 +666,8 @@ def test_gnumakefile_precedence_is_defeated(tmp: Path) -> None:
     assert_true(not (proj / "bad").exists(), "-f Makefile still ran GNUmakefile")
 
     src = BACKEND.read_text()
-    assert_true('"$MAKE_BIN" -f Makefile all' in src, "backend does not pin -f Makefile")
+    assert_true('"$MAKE_BIN" -f Makefile -B all' in src,
+                "backend does not pin -f Makefile, or no longer forces a full rebuild with -B")
     assert_true('"$ENV_BIN" -i --chdir=' in src, "make no longer runs under env -i")
 
 

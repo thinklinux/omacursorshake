@@ -97,7 +97,10 @@ LOADED_IN_PATH="$STATE_DIR/loaded-in"
 # 6: the stamp records Hyprland's plugin ABI (commit plus library versions).
 # A commit-only stamp reused an .so after a library bump, and PLUGIN_INIT
 # then failed with "version mismatch".
-PIPELINE_VERSION=6
+# 7: every build recompiles from scratch (make -B). The object rules only
+# depend on the .cpp files, so a Hyprland header change left stale objects in
+# out/ and relinked an .so with undefined symbols.
+PIPELINE_VERSION=7
 DIAG_BYTES=2048
 LOG_BUDGET=65536
 IPC_TIMEOUT=5
@@ -750,9 +753,11 @@ cmd_ensure() {
   # CPATH or LD_PRELOAD cannot reach the artifact Hyprland dlopens. The make
   # variables are passed on the command line, which outranks both the
   # environment and the makefile, and -f Makefile pins the file itself.
+  # -B: objects only depend on their .cpp, not on Hyprland's headers, so a
+  # leftover out/ from an older Hyprland must never be reused.
   run_timed "$MAKE_TIMEOUT" \
     "$ENV_BIN" -i --chdir="$src_pin" PATH="$TRUSTED_PATH" LC_ALL=C \
-    "$MAKE_BIN" -f Makefile all \
+    "$MAKE_BIN" -f Makefile -B all \
     CXX="$GXX_BIN" PKG_CONFIG="$PKGCONFIG_BIN" SED="$SED_BIN" \
     LDFLAGS= EXTRA_CXXFLAGS= SHELL=/bin/sh
 

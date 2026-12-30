@@ -61,7 +61,7 @@ bool CConfigHandler::isEnabled() {
 
 void CConfigHandler::showError(const std::string& err) {
     if (ErrorOverlay::overlay()->active() && !ErrorOverlay::overlay()->m_queuedDestroy) {
-        Log::logger->log(Log::ERR, "[omacursorshake] not overriding error overlay: {}", err);
+        LOG(Log::ERR, "[omacursorshake] not overriding error overlay: {}", err);
         return;
     }
 
@@ -109,7 +109,7 @@ SDispatchResult dispatchMagnify(std::string in) {
         }
     } catch (...) {
         result.error = "invalid types for arguments";
-        Log::logger->log(Log::ERR, "[omacursorshake] dispatcher `magnify` received invalid args: {}", in);
+        LOG(Log::ERR, "[omacursorshake] dispatcher `magnify` received invalid args: {}", in);
     }
 
     if (g_pDynamicCursors)

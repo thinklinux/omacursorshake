@@ -22,9 +22,12 @@ class CDynamicCursors {
     void onCursorMoved(Pointer::CPointerManager* pointers);
     void onTick(Pointer::CPointerManager* pointers);
 
-    void renderSoftware(Pointer::CPointerManager* pointers, PHLMONITOR pMonitor, const Time::steady_tp& now, CRegion& damage, std::optional<Vector2D> overridePos,
-                        bool screencopy, bool forceRender);
-    void damageSoftware(Pointer::CPointerManager* pointers);
+    /* hook on renderSoftwareCursorsFor */
+    void                    renderSoftware(Pointer::CPointerManager* pointers, Render::CRenderContext& ctx, PHLMONITOR pMonitor, const Time::steady_tp& now, CRegion& damage,
+                                           std::optional<Vector2D> overridePos, bool screencopy, bool forceRender);
+    /* hook on damageIfSoftware*/
+    void                    damageSoftware(Pointer::CPointerManager* pointers);
+    /* hook on renderHWCursorBuffer */
     SP<Aquamarine::IBuffer> renderHardware(Pointer::CPointerManager* pointers, SP<Pointer::CPointerManager::SMonitorPointerState> state, SP<Render::ITexture> texture);
     bool                    setHardware(Pointer::CPointerManager* pointers, SP<Pointer::CPointerManager::SMonitorPointerState> state, SP<Aquamarine::IBuffer> buf);
 

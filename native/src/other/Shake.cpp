@@ -1,4 +1,3 @@
-#include "../globals.hpp"
 #include "../config/ConfigManager.hpp"
 #include "Shake.hpp"
 
@@ -8,7 +7,7 @@
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/debug/log/Logger.hpp>
 #include <hyprland/src/animation/AnimationManager.hpp>
-#include <hyprland/src/managers/EventManager.hpp>
+#include <hyprland/src/ipc/s2/S2.hpp>
 #include <hyprutils/animation/AnimationConfig.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/event/EventBus.hpp>
@@ -118,14 +117,14 @@ double CShake::update(Vector2D pos) {
     if (CONFIG(shakeIPC)) {
         if (started || this->zoom->value() > 1) {
             if (!ipc) {
-                g_pEventManager->postEvent(SHyprIPCEvent{IPC_SHAKE_START});
+                IPC::Socket2::sock()->postEvent({IPC_SHAKE_START});
                 ipc = true;
             }
 
-            g_pEventManager->postEvent(SHyprIPCEvent{IPC_SHAKE_UPDATE, std::format("{},{},{},{},{}", (int)pos.x, (int)pos.y, trail, diagonal, this->zoom->value())});
+            IPC::Socket2::sock()->postEvent({IPC_SHAKE_UPDATE, std::format("{},{},{},{},{}", (int)pos.x, (int)pos.y, trail, diagonal, this->zoom->value())});
         } else {
             if (ipc) {
-                g_pEventManager->postEvent(SHyprIPCEvent{IPC_SHAKE_END});
+                IPC::Socket2::sock()->postEvent({IPC_SHAKE_END});
                 ipc = false;
             }
         }
