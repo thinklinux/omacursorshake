@@ -8,8 +8,9 @@ macOS.
 It ships a shake-only Hyprland plugin vendored from
 [hypr-dynamic-cursors](https://github.com/VirtCode/hypr-dynamic-cursors)
 (MIT). Tilt, rotate, stretch, and shape rules are not compiled. The `.so`
-is built from `native/` into `~/.local/state/omarchy/omacursorshake/` and
-loaded with `hyprctl`. Settings are re-applied after Hyprland config
+is built into `~/.local/state/omarchy/omacursorshake/` and loaded with
+`hyprctl`. Hyprland 0.57 and newer build `native/`; Hyprland 0.56 builds
+`native-0.56/`, since 0.57 changed the render API the plugin hooks. Settings are re-applied after Hyprland config
 reloads.
 
 It does **not** edit `hyprland.lua` or any other file under `~/.config/hypr/`.
@@ -61,7 +62,7 @@ you want it gone.
   git commit plus the library versions. A library bump such as Aquamarine
   0.14 to 0.15 changes that string while the commit stays the same, and the
   old `.so` is rebuilt instead of being rejected as a version mismatch. A
-  change to the vendored `native/` tree, the build-pipeline generation, or
+  change to the vendored source tree, the build-pipeline generation, or
   the installed binary's own bytes does the same. Do not overwrite the
   mapped `.so` while Hyprland has it loaded.
 - Building needs `/proc` mounted and coreutils 8.28+ (`env --chdir`), which is
@@ -106,8 +107,9 @@ environment.
   the environment and the makefile. An inherited `CXX`, `LDFLAGS`,
   `EXTRA_CXXFLAGS`, `PKG_CONFIG_PATH`, `CPATH` or `LD_PRELOAD` cannot reach the
   compiler, and `-f Makefile` pins the file itself.
-- **The source tree is fixed.** `native/` under the plugin root is the only
-  thing that is ever compiled; no variable selects another tree. It is digested,
+- **The source tree is fixed.** `native/` (or `native-0.56/` when the running
+  Hyprland reports a version below 0.57) under the plugin root is the only
+  thing that is ever compiled; no environment variable selects another tree. It is digested,
   pinned by descriptor, compiled and copied out through that same descriptor,
   and the installed `.so` is attested by digest before it is loaded.
 
@@ -117,5 +119,5 @@ must show none of them in `make`'s environment.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The vendored compositor plugin in `native/` is
-Virt's MIT license; see [native/LICENSE.md](native/LICENSE.md).
+MIT. See [LICENSE](LICENSE). The vendored compositor plugin in `native/` and
+`native-0.56/` is Virt's MIT license; see [native/LICENSE.md](native/LICENSE.md).

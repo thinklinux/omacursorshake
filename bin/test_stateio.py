@@ -372,15 +372,16 @@ def test_settings_has_one_writer(tmp: Path) -> None:
 PLUGIN_SO = "omacursorshake.so"
 PLUGIN_NAME = "omacursorshake"
 
-HL_0562 = "efb50993780079460b0cbed1363e2166a2de1d9f"
-# What `hyprctl -j version` reports as abiHash on Hyprland 0.56.2 with the
-# library set Omarchy 4.0.5 ships. The commit alone does not identify a build.
-HL_ABI = HL_0562 + "_aq_0.15_hu_0.14_hg_0.5_hc_0.1_hlg_0.6"
+HL_COMMIT = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947"
+HL_VERSION = "0.57.2"
+# Shape of what `hyprctl -j version` reports as abiHash: the commit plus the
+# library set. The commit alone does not identify a build.
+HL_ABI = HL_COMMIT + "_aq_0.15_hu_0.14_hg_0.5_hc_0.1_hlg_0.6"
 BASH = "/usr/bin/bash"
 
 
-def hypr_version_json(abi: str = HL_ABI, commit: str = HL_0562) -> str:
-    return json.dumps({"commit": commit, "version": "0.56.2", "abiHash": abi})
+def hypr_version_json(abi: str = HL_ABI, commit: str = HL_COMMIT, version: str = HL_VERSION) -> str:
+    return json.dumps({"commit": commit, "version": version, "abiHash": abi})
 
 
 def backend_section(name: str) -> str:
@@ -448,7 +449,7 @@ def seed_attested_so(state: Path, content: bytes = b"ELF-STUB\n", source_digest:
         return so
     stamp = {
         "pipeline": pv,
-        "hyprland": HL_0562,
+        "hyprland": HL_COMMIT,
         "abi": HL_ABI,
         "sourceDigest": source_digest or ("a" * 64),
         "soDigest": hashlib.sha256(content).hexdigest(),
@@ -549,7 +550,7 @@ def test_backend_build_pipeline(tmp: Path) -> None:
     assert_true(so.is_file(), "no .so installed")
     assert_true(so.stat().st_mode & 0o777 == 0o755, f"so mode {so.stat().st_mode:o}")
     stamp = json.loads((sdir / "built-for").read_text())
-    assert_true(stamp["hyprland"] == HL_0562, f"stamp names the wrong Hyprland: {stamp}")
+    assert_true(stamp["hyprland"] == HL_COMMIT, f"stamp names the wrong Hyprland: {stamp}")
     assert_true(stamp["abi"] == HL_ABI, f"stamp names the wrong ABI: {stamp}")
     assert_true("pluginRev" not in stamp, f"stamp still names an upstream pin: {stamp}")
     assert_true(stamp["pipeline"] == pipeline_version(), f"stamp pipeline: {stamp}")
@@ -997,6 +998,38 @@ def test_native_change_forces_rebuild(tmp: Path) -> None:
     assert_true(second["sourceDigest"] == tree_digest(fb.native), "stamp is not the new tree")
 
 
+def hyprctl_stub_for(version: str) -> str:
+    return HYPRCTL_STUB.replace(shlex.quote(hypr_version_json()),
+                                shlex.quote(hypr_version_json(version=version)))
+
+
+def test_native_tree_follows_hyprland_version(tmp: Path) -> None:
+    """Hyprland < 0.57 builds native-0.56/; 0.57 and anything unparsable build native/."""
+    cases = [
+        ("0.56.2", "native-0.56"),
+        ("0.55.0", "native-0.56"),
+        ("0.57.0", "native"),
+        ("0.57.2", "native"),
+        ("0.58.1", "native"),
+        ("1.0.0", "native"),
+        ("", "native"),
+    ]
+    for version, want in cases:
+        case = tmp / (version or "unknown")
+        argv_log = case / "make.log"
+        fb = Fake(case, hyprctl=hyprctl_stub_for(version), argv_log=argv_log,
+                  native_body=b"// current\n")
+        old = stub_native_at(fb.root / "native-0.56", b"// hyprland 0.56\n")
+        proc = fb.run("ensure")
+        assert_true(proc.returncode == 0, f"{version!r}: ensure failed: {proc.stderr!r}")
+        tree = fb.native if want == "native" else old
+        stamp = json.loads((fb.sdir / "built-for").read_text())
+        assert_true(stamp["sourceDigest"] == tree_digest(tree),
+                    f"{version!r}: built the wrong tree, wanted {want}")
+        log = argv_log.read_text()
+        assert_true("-B" in log.split(), f"{version!r}: make ran without -B: {log!r}")
+
+
 def test_backend_has_no_remote_fetch() -> None:
     """The reviewed native tree is the only source; nothing is cloned at runtime."""
     src = BACKEND.read_text()
@@ -1025,7 +1058,7 @@ def test_legacy_stamp_forces_a_rebuild(tmp: Path) -> None:
     sdir.mkdir(parents=True)
     (sdir / "omacursorshake.so").write_bytes(b"OLD-UNVERIFIED-ARTIFACT\n")
     # Exactly what the old code wrote: the Hyprland commit, nothing else.
-    (sdir / "built-for").write_text(HL_0562 + "\n")
+    (sdir / "built-for").write_text(HL_COMMIT + "\n")
 
     proc = fb.run("ensure")
     assert_true(proc.returncode == 0, f"ensure failed: {proc.stderr!r}")
@@ -1062,7 +1095,7 @@ def test_library_abi_change_forces_rebuild(tmp: Path) -> None:
     assert_true(argv_log2.exists(), "library ABI change reused the old .so")
     second = json.loads((fb.sdir / "built-for").read_text())
     assert_true(second["abi"] == newer, second)
-    assert_true(second["hyprland"] == HL_0562, "commit should stay the same")
+    assert_true(second["hyprland"] == HL_COMMIT, "commit should stay the same")
 
 
 def test_attestation_mismatch_blocks_reuse_and_load(tmp: Path) -> None:
@@ -1414,6 +1447,7 @@ def main() -> int:
         test_tree_digest_is_canonical,
         test_tree_digest_refuses_links_and_specials,
         test_native_change_forces_rebuild,
+        test_native_tree_follows_hyprland_version,
         test_library_abi_change_forces_rebuild,
         test_backend_has_no_remote_fetch,
         test_legacy_stamp_forces_a_rebuild,

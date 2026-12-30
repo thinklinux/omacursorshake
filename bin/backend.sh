@@ -82,8 +82,12 @@ STATE_DIR="$STATE_HOME/omarchy/omacursorshake"
 while [[ $STATE_DIR == *//* ]]; do STATE_DIR=${STATE_DIR//\/\//\/}; done
 # Fixed, never environment-selected: an inherited variable choosing which
 # tree gets compiled into the compositor is the same hole as an inherited
-# compiler.
+# compiler. The only input is the running compositor's own version; see
+# select_native_dir.
 NATIVE_DIR="$PLUGIN_ROOT/native"
+# Hyprland 0.57 changed the render API (CRenderContext everywhere), so the
+# 0.56 port is kept beside the current one instead of behind #ifs.
+NATIVE_DIR_056="$PLUGIN_ROOT/native-0.56"
 SO_PATH="$STATE_DIR/omacursorshake.so"
 STAMP_PATH="$STATE_DIR/built-for"
 SETTINGS_PATH="$STATE_DIR/settings.json"
@@ -869,6 +873,22 @@ cmd_unload_if() {
   cmd_status
 }
 
+# Hyprland older than 0.57 builds the 0.56 tree. Anything unreadable or newer
+# keeps the current tree, which then fails loudly at compile time rather than
+# guessing. The stamp's sourceDigest differs between the trees, so a Hyprland
+# upgrade or downgrade across 0.57 forces a rebuild on its own.
+select_native_dir() {
+  local ver="" major="" minor=""
+  ver=$(hyprland_version)
+  if [[ $ver =~ ^([0-9]+)\.([0-9]+)(\.|$) ]]; then
+    major=$((10#${BASH_REMATCH[1]}))
+    minor=$((10#${BASH_REMATCH[2]}))
+    if (( major == 0 && minor < 57 )); then
+      NATIVE_DIR=$NATIVE_DIR_056
+    fi
+  fi
+}
+
 usage() {
   echo "Usage: backend.sh <status|ensure|load|unload|unload-if|claim|apply|save>" >&2
   exit 2
@@ -876,6 +896,7 @@ usage() {
 
 require_base_tools
 require_safe_state_path "$STATE_DIR"
+select_native_dir
 NATIVE_DIR=$(cd -P "$NATIVE_DIR" && pwd -P) \
   || fail "cannot resolve native source dir: $NATIVE_DIR"
 require_safe_state_path "$NATIVE_DIR"
