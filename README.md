@@ -9,15 +9,37 @@ It ships a shake-only Hyprland plugin vendored from
 [hypr-dynamic-cursors](https://github.com/VirtCode/hypr-dynamic-cursors)
 (MIT). Tilt, rotate, stretch, and shape rules are not compiled. The `.so`
 is built into `~/.local/state/omarchy/omacursorshake/` and loaded with
-`hyprctl`. Hyprland 0.57 and newer build `native/`; Hyprland 0.56 builds
-`native-0.56/`, since 0.57 changed the render API the plugin hooks. Settings are re-applied after Hyprland config
-reloads.
+`hyprctl`. Settings are re-applied after Hyprland config reloads.
 
 It does **not** edit `hyprland.lua` or any other file under `~/.config/hypr/`.
 It does **not** clone or fetch code at runtime.
 
 The Omarchy shell starts every login. This plugin rides that process and
 re-attaches the compositor plugin each session.
+
+## Compatibility
+
+Works with **Hyprland 0.56** and **Hyprland 0.57**.
+
+Hyprland 0.57 changed the render API the plugin hooks, so two source trees
+ship side by side and the plugin builds the one that matches the running
+Hyprland:
+
+| Hyprland | Source tree    | Vendored from hypr-dynamic-cursors |
+| -------- | -------------- | ---------------------------------- |
+| 0.57     | `native/`      | `244cf68`                          |
+| 0.56     | `native-0.56/` | `5a22428`                          |
+
+Upgrading Hyprland from 0.56 to 0.57 rebuilds the plugin from the right tree
+automatically on next login. Versions older than 0.56 are not supported.
+Newer versions use `native/` and may fail to build until it is ported. If
+that happens, the bar widget shows "Shake to find failed".
+
+If the plugin stopped working after an Omarchy update, update it:
+
+```bash
+omarchy plugin update io.github.thinklinux.omacursorshake
+```
 
 ## Install
 
